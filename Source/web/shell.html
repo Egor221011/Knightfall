@@ -1,0 +1,157 @@
+<title>Knightfall mobile</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Knightfall is a 50-wave arcade action game with a pixel knight, dodge rolls, parries, boss fights and ability cards. Play with a touch joystick plus Roll and Attack buttons in landscape, or with the keyboard. Roguelike, bullet hell, Vampire Survivors style. Has register and log in, with progress kept on this device.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Knightfall">
+<style>
+:root{--bg:#050507;--panel:#12151d;--line:#2c3344;--ink:#e8e4d4;--hot:#ff8a2a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+body{position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{position:absolute;display:block;border:0;outline:0;width:var(--cw,960px)!important;height:var(--ch,540px)!important;left:var(--cl,0)!important;top:var(--ct,0)!important}
+.hide{display:none!important}
+#joyzone{position:absolute;left:0;top:22%;width:42%;bottom:0;touch-action:none}
+#joy{position:absolute;width:128px;height:128px;border-radius:50%;border:2px solid rgba(232,228,212,.28);background:rgba(18,21,29,.28);left:calc(env(safe-area-inset-left) + 24px);bottom:calc(env(safe-area-inset-bottom) + 24px);pointer-events:none}
+#knob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:rgba(232,228,212,.38)}
+.btn{position:absolute;border-radius:50%;border:2px solid var(--hot);background:rgba(42,28,16,.55);color:var(--ink);font:700 12px ui-monospace,Menlo,monospace;touch-action:none;padding:0}
+.btn:active,.btn.on{background:rgba(255,138,42,.5)}
+#roll{width:92px;height:92px;right:calc(env(safe-area-inset-right) + 24px);bottom:calc(env(safe-area-inset-bottom) + 28px)}
+#atk{width:78px;height:78px;right:calc(env(safe-area-inset-right) + 126px);bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#pause{width:46px;height:46px;right:calc(env(safe-area-inset-right) + 24px);top:42%;border-color:var(--line);background:rgba(18,21,29,.6)}
+#reroll{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);padding:12px 26px;border:2px solid var(--hot);background:var(--panel);color:var(--ink);font:700 14px ui-monospace,Menlo,monospace;border-radius:8px}
+.form{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-start;padding:max(8px,env(safe-area-inset-top)) 16px 8px;background:rgba(5,5,7,.88);overflow-y:auto;touch-action:pan-y}
+.card{width:min(380px,100%);display:flex;flex-direction:column;gap:8px}
+.card h2{margin:2px 0;text-align:center;font-size:19px;letter-spacing:.08em}
+.card input{width:100%;padding:11px;font:16px ui-monospace,Menlo,monospace;background:#0d0f16;color:var(--ink);border:2px solid var(--line);border-radius:8px;outline:0;-webkit-user-select:text;user-select:text}
+.card input:focus{border-color:var(--hot)}
+.row{display:flex;gap:8px}
+.row button{flex:1;padding:12px;font:700 14px ui-monospace,Menlo,monospace;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:8px}
+.row button.main{border-color:var(--hot);color:var(--hot);background:#2a1c10}
+#err,#warn{color:#ff6a5a;font-size:12px;text-align:center}
+#rotate{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;background:var(--bg);padding:30px;font-size:17px;line-height:1.6;z-index:9}
+@media (orientation:portrait) and (pointer:coarse){body.playing #rotate{display:flex}}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;letter-spacing:.2em}
+</style>
+
+<canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<div id="loading">LOADING KNIGHTFALL...</div>
+<div id="play" class="hide">
+  <div id="joyzone"><div id="joy"><div id="knob"></div></div></div>
+  <button class="btn" id="roll">ROLL</button>
+  <button class="btn" id="atk">ATTACK</button>
+  <button class="btn" id="pause" aria-label="Pause">II</button>
+</div>
+<button id="reroll" class="hide">REROLL</button>
+<form id="auth" class="form hide" novalidate>
+  <div class="card">
+    <h2 id="authT"></h2>
+    <input id="u" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="16">
+    <input id="p1" type="password" placeholder="Password" maxlength="32">
+    <input id="p2" type="password" placeholder="Repeat password" maxlength="32">
+    <div id="err"></div>
+    <div class="row"><button type="button" id="authBack">BACK</button><button class="main" id="authOk"></button></div>
+  </div>
+</form>
+<form id="text" class="form hide" novalidate>
+  <div class="card">
+    <h2 id="textT"></h2>
+    <input id="tv" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="row"><button type="button" id="textNo">CANCEL</button><button class="main">OK</button></div>
+  </div>
+</form>
+<div id="rotate">Turn your iPhone sideways<br>to play KNIGHTFALL</div>
+<script>
+const $=id=>document.getElementById(id), KEY='knightfall:';
+const canvas=$('canvas');
+let ready=false, S=-1, SCR='', ED=0;
+function layout(){
+  const vw=innerWidth, vh=innerHeight, s=Math.min(vw/960,vh/540);
+  const r=document.documentElement.style;
+  r.setProperty('--cw',960*s+'px'); r.setProperty('--ch',540*s+'px');
+  r.setProperty('--cl',(vw-960*s)/2+'px'); r.setProperty('--ct',(vh-540*s)/2+'px');
+}
+addEventListener('resize',layout); layout();
+var Module={canvas,
+  preRun:[function(){
+    try{ FS.mkdir('/home/web_user/.knightfall'); }catch(e){}
+    try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i);
+      if(k.startsWith(KEY)) FS.writeFile('/home/web_user/.knightfall/'+k.slice(KEY.length),localStorage.getItem(k)); } }catch(e){}
+  }],
+  onRuntimeInitialized(){ ready=true; $('loading').classList.add('hide'); }
+};
+let warned=false;
+window.kfPersist=function(){
+  if(!ready)return;
+  try{
+    const d='/home/web_user/.knightfall';
+    for(const f of FS.readdir(d)){ if(!/^(accounts|user_\w+)\.txt$/.test(f))continue;
+      const v=FS.readFile(d+'/'+f,{encoding:'utf8'});
+      if(localStorage.getItem(KEY+f)!==v) localStorage.setItem(KEY+f,v); }
+  }catch(e){ if(!warned){ warned=true; alert('This browser is blocking storage, so progress will not be saved.'); } }
+};
+setInterval(kfPersist,1000);
+const call=(n,t=[],a=[])=>{ if(ready) Module.ccall(n,null,t,a); };
+window.kfError=e=>{ $('err').textContent=e; };
+window.kfUI=function(state,scr,editing,title){
+  if(state===S&&scr===SCR&&editing===ED)return;
+  if(scr!==SCR){ $('err').textContent=''; $('p1').value=$('p2').value=''; }
+  const wasEd=ED; S=state;SCR=scr;ED=editing;
+  const form=state===0&&(scr==='login'||scr==='register');
+  $('play').classList.toggle('hide',state!==1);
+  if(state!==1) release();
+  $('reroll').classList.toggle('hide',state!==2);
+  $('auth').classList.toggle('hide',!form);
+  document.body.classList.toggle('playing',state===1);
+  if(form){ const r=scr==='register';
+    $('authT').textContent=r?'CREATE ACCOUNT':'LOG IN'; $('authOk').textContent=r?'CREATE':'LOG IN';
+    $('p2').classList.toggle('hide',!r); $('p1').autocomplete=r?'new-password':'current-password'; }
+  $('text').classList.toggle('hide',!editing);
+  if(editing&&!wasEd){ $('tv').value=''; $('textT').textContent=editing===1?'Seed (leave empty for random)':title; }
+};
+$('auth').addEventListener('submit',e=>{ e.preventDefault(); document.activeElement.blur();
+  call('kf_auth',['number','string','string','string'],[SCR==='register'?1:0,$('u').value.trim(),$('p1').value,$('p2').value]); });
+$('authOk').onclick=e=>{ e.preventDefault(); $('auth').requestSubmit(); };
+$('authBack').onclick=()=>call('kf_back');
+$('text').addEventListener('submit',e=>{ e.preventDefault(); document.activeElement.blur();
+  call('kf_text',['number','string'],[1,$('tv').value]); });
+$('textNo').onclick=()=>call('kf_text',['number','string'],[0,'']);
+$('reroll').onclick=()=>call('kf_reroll');
+// joystick: appears wherever the left thumb lands
+let jid=null,jx=0,jy=0;
+const zone=$('joyzone'),joy=$('joy'),knob=$('knob');
+function axis(x,y){ call('kf_axis',['number','number'],[x,y]); }
+function release(){ jid=null; axis(0,0); knob.style.transform=''; joy.style.left=joy.style.top=joy.style.bottom=''; }
+zone.addEventListener('pointerdown',e=>{ if(jid!==null)return; jid=e.pointerId; zone.setPointerCapture(jid);
+  jx=e.clientX;jy=e.clientY; const r=zone.getBoundingClientRect();
+  joy.style.left=(jx-r.left-64)+'px'; joy.style.top=(jy-r.top-64)+'px'; joy.style.bottom='auto'; });
+zone.addEventListener('pointermove',e=>{ if(e.pointerId!==jid)return;
+  let x=(e.clientX-jx)/48,y=(e.clientY-jy)/48; const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;}
+  knob.style.transform=`translate(${x*42}px,${y*42}px)`; axis(x,y); });
+for(const t of ['pointerup','pointercancel']) zone.addEventListener(t,e=>{ if(e.pointerId===jid) release(); });
+for(const [id,fn] of [['roll','kf_roll'],['atk','kf_attack'],['pause','kf_pause']]){
+  const b=$(id);
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); b.classList.add('on'); call(fn); });
+  for(const t of ['pointerup','pointercancel','pointerleave']) b.addEventListener(t,()=>b.classList.remove('on'));
+}
+canvas.addEventListener('pointerup',e=>{
+  const r=canvas.getBoundingClientRect();
+  call('kf_tap',['number','number'],[(e.clientX-r.left)/r.width*960,(e.clientY-r.top)/r.height*540]);
+});
+// keyboard, for trying it on a computer
+const held={}; const dirs={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]};
+function keys(){ let x=0,y=0; for(const k in held){x+=dirs[k][0];y+=dirs[k][1];} axis(Math.sign(x),Math.sign(y)); }
+addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT'||S!==1&&S!==5)return;
+  if(dirs[e.code]){ held[e.code]=1; keys(); e.preventDefault(); }
+  else if(e.repeat)return;
+  else if(e.code==='Space'){ call('kf_roll'); e.preventDefault(); }
+  else if(e.code==='KeyJ'||e.code==='KeyK') call('kf_attack');
+  else if(e.code==='Escape') call('kf_pause');
+  else if(e.code==='Enter') call('kf_enter_portal'); });
+addEventListener('keyup',e=>{ if(held[e.code]){ delete held[e.code]; keys(); } });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) call('kf_hide'); });
+addEventListener('pagehide',()=>call('kf_hide'));
+</script>
+{{{ SCRIPT }}}
+
